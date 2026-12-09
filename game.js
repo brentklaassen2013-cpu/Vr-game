@@ -8611,14 +8611,14 @@ illum 2
 
 
 
-function fixedPanelText(scene,text,parent,size=.28,color='#ffffff',y=0,z=-.24){
+function fixedPanelText(scene,text,parent,size=.28,color='#ffffff',y=0,z=-.24,fitWidth=null,fitHeight=null){
   const lines=String(text).split('\n').slice(0,3), maxLen=Math.max(5,...lines.map(s=>s.length));
   const scale=Math.max(.75,size/.28), width=Math.max(.75,Math.min(2.6,maxLen*.095))*scale, height=(.34+.19*(lines.length-1))*scale;
-  const p=B.MeshBuilder.CreatePlane('panelText',{width,height},scene);p.parent=parent;p.position=new B.Vector3(0,y,z);p.isPickable=false;
+  const p=B.MeshBuilder.CreatePlane('panelText',{width:fitWidth||width,height:fitHeight||height},scene);p.parent=parent;p.position=new B.Vector3(0,y,z);p.isPickable=false;
   const tex=new B.DynamicTexture('panelTextTex',{width:768,height:256},scene,true);tex.hasAlpha=true;
   const c=tex.getContext();c.clearRect(0,0,768,256);c.textAlign='center';c.textBaseline='middle';c.font=`900 ${Math.round(68*Math.min(1,scale))}px Arial`;c.fillStyle=color;
-  lines.forEach((s,i)=>c.fillText(s,384,128+(i-(lines.length-1)/2)*66));tex.update();
-  const m=new B.StandardMaterial('panelTextMat',scene);m.diffuseTexture=tex;m.emissiveTexture=tex;m.opacityTexture=tex;m.disableLighting=true;m.backFaceCulling=false;p.material=m;
+  lines.forEach((s,i)=>c.fillText(s,384,128+(i-(lines.length-1)/2)*66,730));tex.update();
+  const m=new B.StandardMaterial('panelTextMat',scene);m.diffuseTexture=tex;m.emissiveTexture=tex;m.opacityTexture=tex;m.emissiveColor=B.Color3.White();m.disableLighting=true;m.backFaceCulling=false;p.material=m;
   G.lobbyMeshes.push(p);return p;
 }
 
@@ -9874,6 +9874,8 @@ function openOfficeCrate(){
   G.meta.coins-=CRATE_COST;const r=pool[Math.floor(Math.random()*pool.length)];const arr=r.kind==='bat'?G.meta.unlockedBats:r.kind==='skin'?G.meta.unlockedSkins:G.meta.unlockedMaps;arr.push(r.id);saveMeta();announce(`CRATE • ${r.name}`,'good');rewardSound('crate');rebuildHubLabels?.();
 }
 function stationAction(id){
+  if(id==='MODE_UNAVAILABLE'){toast('BINNENKORT • deze gamemode is nog niet speelbaar',1200);return;}
+  if(id==='MODE_SELECTED'){toast('NPC SURVIVAL • kies START GAME',1100);return;}
   if(id==='MAP_PREV')stepSelection('map',-1); else if(id==='MAP_NEXT')stepSelection('map',1);
   else if(id==='BAT_PREV')stepSelection('bat',-1); else if(id==='BAT_NEXT')stepSelection('bat',1);
   else if(id==='SKIN_PREV')stepSelection('skin',-1); else if(id==='SKIN_NEXT')stepSelection('skin',1);
@@ -12421,10 +12423,12 @@ for(const x of [2.27,2.83]){const candle=hubOwnedCall(()=>B.MeshBuilder.CreateCy
   // Physical, organized controls.
   function consolePanel(name,title,pos,width=2.25,height=2.45){
     const root=hubOwnedCall(()=>new B.TransformNode(name+'Root',scene));hubOwnedCall(()=>root.position.copyFrom(pos));hubOwnedPush(root);
+    // The local front is -Z; front-wall consoles must face the room (+Z).
+    if(pos.z<0)hubOwnedSet(root.rotation,'y',Math.PI);
     const back=hubOwnedCall(box,scene,name+'Back',B.Vector3.Zero(),new B.Vector3(width,height,.16),'#292522',root);hubOwnedSet(back.material,'metallic',.10);hubOwnedSet(back.material,'roughness',.52);hubOwnedPush(back);
     hubOwnedPush(hubOwnedCall(box,scene,name+'Trim',new B.Vector3(0,.02,-.09),new B.Vector3(width-.10,height-.10,.035),'#6a523c',root));
     hubOwnedPush(hubOwnedCall(box,scene,name+'Face',new B.Vector3(0,-.02,-.13),new B.Vector3(width-.22,height-.35,.035),'#34302d',root));
-    hubOwnedCall(fixedPanelText,scene,title,root,.31,'#ffdcb2',height*.34,-.19);return root;
+    hubOwnedCall(fixedPanelText,scene,title,root,.31,'#ffdcb2',height*.40,-.19,width-.18,.27);return root;
   }
   function physicalButton(name,text,parent,x,y,color,meta,w=.86,h=.42){
     const root=hubOwnedCall(()=>new B.TransformNode(name+'Root',scene));hubOwnedSet(root,'parent',parent);hubOwnedSet(root,'position',new B.Vector3(x,y,-.22));hubOwnedPush(root);
@@ -12457,7 +12461,7 @@ for(const x of [2.27,2.83]){const candle=hubOwnedCall(()=>B.MeshBuilder.CreateCy
     hubOwnedSet(b,'metadata',{...meta,baseColor:color,hoverGlow:glow,faceMesh:b,rimMesh:rim,glossMesh:gloss});
     hubOwnedButtonPush(b);
 
-    hubOwnedCall(fixedPanelText,scene,text,root,.23,'#ffffff',0,-.178);
+    hubOwnedCall(fixedPanelText,scene,text,root,.23,'#ffffff',0,-.205,w*.94,h*.84);
     return b;
   }
   function selectedReadout(parent,text,y=-.50,width=1.80){
@@ -12467,9 +12471,15 @@ for(const x of [2.27,2.83]){const candle=hubOwnedCall(()=>B.MeshBuilder.CreateCy
   }
 
   const mapDef=CATALOG.maps.find(x=>x.id===G.meta.selectedMap)||CATALOG.maps[0],bat=selectedBatDef(),skin=selectedSkinDef();
-  const playPanel=hubOwnedCall(consolePanel,'playConsole','AIM + RIGHT TRIGGER',new B.Vector3(-3.75,2.15,-4.30));
-  hubOwnedCall(physicalButton,'survivalBtn','START SURVIVAL',playPanel,0,.28,'#d45c38',{interact:'mode',mode:'SURVIVAL'},1.75,.48);
-  hubOwnedCall(physicalButton,'levelsBtn','START LEVELS',playPanel,0,-.34,'#4d82c4',{interact:'mode',mode:'LEVELS'},1.75,.48);
+  const playPanel=hubOwnedCall(consolePanel,'playConsole','KIES JE GAMEMODE',new B.Vector3(-3.75,2.10,-4.30),2.40,3.8);
+  const modes=['Vrije Sandbox','Kantooroorlog','Boss Battle','Verstoppertje','Sloopwedstrijd','Achtervolgingsmodus','Prop Hunt','NPC Survival','Office Olympics','Floor Is Lava','Capture the Briefcase','Ragdoll Racing','Destroy the Office','Security Escape'];
+  hubOwnedCall(fixedPanelText,scene,'Geselecteerd: NPC Survival',playPanel,.22,'#baffc8',1.23,-.19,2.16,.22);
+  for(let i=0;i<modes.length;i++){
+    const available=modes[i]==='NPC Survival';
+    hubOwnedCall(physicalButton,'modeChoice'+i,modes[i]+'\n'+(available?'GESELECTEERD':'Binnenkort'),playPanel,i%2? .58:-.58,.91-Math.floor(i/2)*.34,available?'#247856':'#424852',{interact:'station',station:available?'MODE_SELECTED':'MODE_UNAVAILABLE'},.94,.27);
+  }
+  hubOwnedCall(physicalButton,'survivalBtn','START GAME',playPanel,-.58,-1.47,'#247856',{interact:'mode',mode:'SURVIVAL'},.94,.34);
+  hubOwnedCall(physicalButton,'levelsBtn','LEVELS (LEGACY)',playPanel,.58,-1.47,'#4d82c4',{interact:'mode',mode:'LEVELS'},.94,.34);
 
   const mapPanel=hubOwnedCall(consolePanel,'mapConsole','MAP SELECT',new B.Vector3(-1.25,2.15,-4.30),2.35,2.55);
   hubOwnedCall(selectedReadout,mapPanel,mapDef.name,-.16,1.92);
@@ -12563,6 +12573,14 @@ function findSafePlayerSpawn(){
   const safe=safeEnemySpawn(4,.42);
   return safe?new B.Vector3(safe.x,1.65,safe.z):null;
 }
+function playerPositionSlot(p,axis){
+  const direct=Object.getOwnPropertyDescriptor(p,axis);
+  if(direct)return direct;
+  // Babylon Vector3 stores its components in _x/_y/_z behind prototype accessors.
+  if(!(p instanceof B.Vector3))return null;
+  const backing=Object.getOwnPropertyDescriptor(p,'_'+axis);
+  return backing&&'value' in backing&&backing.value===p[axis]?backing:null;
+}
 function placePlayerSafe(scene){
   const q=findSafePlayerSpawn(),cam=playerBodyCamera(scene);
   if(!q||!cam)return false;
@@ -12576,7 +12594,7 @@ function placePlayerSafe(scene){
     if(!p||!next.every(Number.isFinite))return false;
     const before=[];
     for(const axis of axes){
-      const d=Object.getOwnPropertyDescriptor(p,axis);
+      const d=playerPositionSlot(p,axis);
       if(!d||!('value' in d)||!d.writable||!Number.isFinite(d.value))return false;
       before.push(d.value);
     }
@@ -14920,13 +14938,13 @@ function makeProp(scene,type,pos,opt={}){
     part('confettiCard',new B.Vector3(0,0,0),new B.Vector3(.13,.014,.18),type==='confettipink'?'#f66ea5':type==='confettiblue'?'#6dcaf3':'#f8d55e');
   }
   else if(type==='chair'){part('seat',new B.Vector3(0,.08,0),new B.Vector3(.48,.12,.48),'#31506d');part('back',new B.Vector3(0,.48,.21),new B.Vector3(.48,.72,.12),'#365a79');part('stem',new B.Vector3(0,-.2,0),new B.Vector3(.08,.45,.08),'#252b31');for(const a of [[.25,-.42,0],[-.25,-.42,0],[0,-.42,.25],[0,-.42,-.25]])part('foot',new B.Vector3(...a),new B.Vector3(.25,.05,.06),'#1b1f24');}
-  else if(type==='monitor'){part('monitorBody',new B.Vector3(0,.1,0),new B.Vector3(.62,.42,.09),'#17212b');const scr=part('screen',new B.Vector3(0,.1,-.052),new B.Vector3(.52,.32,.012),'#2d96c8');scr.material.emissiveColor=B.Color3.FromHexString('#2d96c8').scale(.45);part('stand',new B.Vector3(0,-.2,0),new B.Vector3(.08,.22,.08),'#22282f');}
-  else if(type==='printer'){part('printerBody',new B.Vector3(0,0,0),new B.Vector3(.75,.48,.62),'#6f7b86');part('printerTop',new B.Vector3(0,.28,-.03),new B.Vector3(.6,.12,.5),'#a7b0b7');part('paper',new B.Vector3(0,.38,-.05),new B.Vector3(.42,.02,.3),'#f3f0df');}
+  else if(type==='monitor'){part('monitorBody',new B.Vector3(0,.1,0),new B.Vector3(.62,.42,.09),'#17212b');const scr=part('screen',new B.Vector3(0,.1,-.052),new B.Vector3(.52,.32,.012),'#2d96c8');scr.material.emissiveColor=B.Color3.FromHexString('#2d96c8').scale(.45);part('stand',new B.Vector3(0,-.2,0),new B.Vector3(.08,.22,.08),'#22282f');part('monitorFoot',new B.Vector3(0,-.29,0),new B.Vector3(.29,.035,.18),'#344452').isPickable=false;part('monitorToolbar',new B.Vector3(0,.23,-.06),new B.Vector3(.50,.028,.006),'#d0e6f4').isPickable=false;part('monitorWindow',new B.Vector3(-.09,.08,-.06),new B.Vector3(.24,.20,.006),'#95c9de').isPickable=false;part('monitorStatusLed',new B.Vector3(.25,-.08,-.052),new B.Vector3(.035,.015,.008),'#79dfa8').isPickable=false;}
+  else if(type==='printer'){part('printerBody',new B.Vector3(0,0,0),new B.Vector3(.75,.48,.62),'#718392');part('printerTop',new B.Vector3(0,.28,-.03),new B.Vector3(.6,.12,.5),'#b6c4ce');part('paper',new B.Vector3(0,.38,-.05),new B.Vector3(.42,.02,.3),'#f3f0df');part('printerOutput',new B.Vector3(0,.035,-.314),new B.Vector3(.52,.095,.014),'#182733').isPickable=false;part('printerDrawer',new B.Vector3(0,-.14,-.314),new B.Vector3(.59,.12,.014),'#a7b8c5').isPickable=false;part('printerGrip',new B.Vector3(0,-.14,-.325),new B.Vector3(.19,.035,.02),'#334452').isPickable=false;const light=part('printerStatus',new B.Vector3(.25,.33,-.20),new B.Vector3(.06,.018,.045),'#76e4aa');light.isPickable=false;light.material.emissiveColor=B.Color3.FromHexString('#76e4aa').scale(.4);}
   else if(type==='watercooler'){part('coolerBase',new B.Vector3(0,-.15,0),new B.Vector3(.48,.9,.48),'#dce3e7');const bot=B.MeshBuilder.CreateCylinder('waterBottle',{height:.7,diameter:.38,tessellation:14},scene);bot.parent=root;bot.position.y=.62;bot.material=mat(scene,'waterMat','#72bde0',.3);}
   else if(type==='mug'){const cup=B.MeshBuilder.CreateCylinder('mugBody',{height:.25,diameter:.2,tessellation:16},scene);cup.parent=root;cup.material=mat(scene,'mugMat','#e8e5db',.8);const handle=B.MeshBuilder.CreateTorus('mugHandle',{diameter:.16,thickness:.035,tessellation:12},scene);handle.parent=root;handle.position.x=.11;handle.rotation.y=Math.PI/2;handle.material=cup.material;}
   else if(type==='keyboard'){part('keyboardBase',new B.Vector3(0,0,0),new B.Vector3(.58,.06,.22),'#22272e');for(let i=0;i<5;i++)part('keyRow',new B.Vector3(0,.04,-.08+i*.04),new B.Vector3(.48,.018,.018),'#637080');}
   else if(type==='laptop'){part('laptopBase',new B.Vector3(0,0,0),new B.Vector3(.48,.06,.34),'#59636c');const scr=part('laptopScreen',new B.Vector3(0,.23,.16),new B.Vector3(.48,.4,.04),'#1e2934');scr.rotation.x=-.18;}
-  else if(type==='cart'){part('cartBody',new B.Vector3(0,.2,0),new B.Vector3(.75,.55,.5),'#4f5c67');part('cartHandle',new B.Vector3(0,.55,.2),new B.Vector3(.65,.06,.06),'#b7c1c8');}
+  else if(type==='cart'){part('cartBody',new B.Vector3(0,.2,0),new B.Vector3(.75,.55,.5),'#4f5c67');part('cartHandle',new B.Vector3(0,.55,.2),new B.Vector3(.65,.06,.06),'#b7c1c8');for(const x of [-.29,.29])for(const z of [-.18,.18]){const wheel=B.MeshBuilder.CreateCylinder('cartCaster',{height:.055,diameter:.14,tessellation:10},scene);wheel.parent=root;wheel.rotation.z=Math.PI/2;wheel.position.set(x,-.10,z);wheel.material=mat(scene,'cartCasterMat','#222d36',.65);wheel.isPickable=false;}part('cartTopRail',new B.Vector3(0,.47,-.25),new B.Vector3(.73,.045,.045),'#b7c1c8').isPickable=false;}
   else if(type==='extinguisher'){const cy=B.MeshBuilder.CreateCylinder('extBody',{height:.85,diameter:.28,tessellation:14},scene);cy.parent=root;cy.material=mat(scene,'extMat','#c93d39',.6);part('extNozzle',new B.Vector3(.12,.38,0),new B.Vector3(.22,.06,.06),'#222');}
   else if(type==='paperball'){const b=B.MeshBuilder.CreateSphere('paperball',{diameter:.24,segments:8},scene);b.parent=root;b.material=mat(scene,'paperMat','#eee8d7',.95);}
 
@@ -16943,8 +16961,8 @@ function sweepPlayerHorizontal(cam,dx,dz,radius=.30){
     const exact=(x,z)=>{try{
       if(cam.position!==p||G.state!==state||G.waveToken!==token||
          G.wave!==wave||!!G.desktop!==desktop)return false;
-      const xd=Object.getOwnPropertyDescriptor(p,'x');
-      const zd=Object.getOwnPropertyDescriptor(p,'z');
+      const xd=playerPositionSlot(p,'x');
+      const zd=playerPositionSlot(p,'z');
       return !!xd&&!!zd&&('value' in xd)&&('value' in zd)&&
         xd.writable&&zd.writable&&xd.value===x&&zd.value===z&&
         p.x===x&&p.z===z;
@@ -16982,6 +17000,16 @@ function sweepPlayerHorizontal(cam,dx,dz,radius=.30){
     }catch{}
     return false;
   }catch{return false;}
+}
+// Babylon Camera exposes globalPosition; some versions do not have getAbsolutePosition.
+function questCameraWorldPosition(cam){
+  if(!cam)return null;
+  try{
+    cam.computeWorldMatrix?.();
+    const p=typeof cam.getAbsolutePosition==='function'?cam.getAbsolutePosition():cam.globalPosition;
+    if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z))return {x:p.x,y:p.y,z:p.z};
+  }catch{}
+  return null;
 }
 function updateJoystickMovement(scene,dt){
   if(!G.xr||G.desktop||!G.xr.baseExperience?.sessionManager?.inXRSession){G.vrMoveMagnitude=0;return;}
@@ -17109,7 +17137,8 @@ function updateJoystickMovement(scene,dt){
           G.questLocomotionRig=rig;
         }
         if(rig&&cam.parent===rig){
-          const world=cam.getAbsolutePosition();
+          const world=questCameraWorldPosition(cam);
+          if(!world)return;
           const nx=world.x+d.x,nz=world.z+d.z;
           const within=G.state!=='shift'||(Math.abs(nx)<6.6&&Math.abs(nz)<6.6);
           // Convert world-space movement to the XR rig parent's coordinates.
@@ -17133,7 +17162,8 @@ function updateJoystickMovement(scene,dt){
             if(moveRig(d.x,d.z))moved=Math.hypot(d.x,d.z);
           }else{
             if((G.state!=='shift'||Math.abs(nx)<6.6)&&!isBlockedXZ(nx,world.z,.30)){if(moveRig(d.x,0))moved=Math.abs(d.x);}
-            const afterX=cam.getAbsolutePosition();
+            // The camera world matrix may not yet reflect the newly translated rig.
+            const afterX={x:world.x+(moved>0?d.x:0),z:world.z};
             const slideZ=afterX.z+d.z;
             if((G.state!=='shift'||Math.abs(slideZ)<6.6)&&!isBlockedXZ(afterX.x,slideZ,.30)){
               if(moveRig(0,d.z))moved=Math.hypot(moved,d.z);
