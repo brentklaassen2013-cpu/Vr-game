@@ -8615,10 +8615,10 @@ function fixedPanelText(scene,text,parent,size=.28,color='#ffffff',y=0,z=-.24,fi
   const lines=String(text).split('\n').slice(0,3), maxLen=Math.max(5,...lines.map(s=>s.length));
   const scale=Math.max(.75,size/.28), width=Math.max(.75,Math.min(2.6,maxLen*.095))*scale, height=(.34+.19*(lines.length-1))*scale;
   const p=B.MeshBuilder.CreatePlane('panelText',{width:fitWidth||width,height:fitHeight||height},scene);p.parent=parent;p.position=new B.Vector3(0,y,z);p.isPickable=false;
-  const tex=new B.DynamicTexture('panelTextTex',{width:768,height:256},scene,true);tex.hasAlpha=true;
-  const c=tex.getContext();c.clearRect(0,0,768,256);c.textAlign='center';c.textBaseline='middle';c.font=`900 ${Math.round(68*Math.min(1,scale))}px Arial`;c.fillStyle=color;
-  lines.forEach((s,i)=>c.fillText(s,384,128+(i-(lines.length-1)/2)*66,730));tex.update();
-  const m=new B.StandardMaterial('panelTextMat',scene);m.diffuseTexture=tex;m.emissiveTexture=tex;m.opacityTexture=tex;m.emissiveColor=B.Color3.White();m.disableLighting=true;m.backFaceCulling=false;p.material=m;
+  const tex=new B.DynamicTexture('panelTextTex',{width:1024,height:256},scene,false);tex.hasAlpha=true;
+  const c=tex.getContext();c.clearRect(0,0,1024,256);c.textAlign='center';c.textBaseline='middle';c.font=`900 ${lines.length===1?150:96}px Arial`;c.fillStyle=color;
+  lines.forEach((s,i)=>c.fillText(s,512,128+(i-(lines.length-1)/2)*(lines.length===3?74:112),980));tex.update();
+  const m=new B.StandardMaterial('panelTextMat',scene);m.diffuseTexture=tex;m.emissiveTexture=tex;m.opacityTexture=tex;m.emissiveColor=B.Color3.White();m.disableLighting=true;m.backFaceCulling=false;m.useAlphaFromDiffuseTexture=true;p.material=m;
   G.lobbyMeshes.push(p);return p;
 }
 
@@ -8979,8 +8979,10 @@ function addModelCollider(scene,root,name,pad=.01,minHeight=.10){
 }
 
 function hubCameraSpawn(scene){
-  const cam=G.xr?.baseExperience?.camera||scene.activeCamera; if(!cam) return;
+  const cam=playerBodyCamera(scene); if(!cam) return;
+  if(!G.desktop&&G.xr?.baseExperience?.sessionManager?.inXRSession){questPlaceWorldXZ(scene,cam,0,-2.65);return;}
   cam.position.x=0; cam.position.z=-2.65; if(G.desktop) cam.position.y=1.68;
+  if(G.desktop&&typeof cam.setTarget==='function'){cam.setTarget(new B.Vector3(-3.75,2.1,-4.3));return;}
   try{ if(cam.rotation){ cam.rotation.x=0; cam.rotation.y=0; cam.rotation.z=0; } }catch{}
 }
 
@@ -12588,6 +12590,7 @@ function placePlayerSafe(scene){
   // the whole spawn pose; a failed placement must not start an unsafe shift.
   try{
     if(G.state!=='shift')return false;
+    if(!G.desktop&&G.xr?.baseExperience?.sessionManager?.inXRSession)return questPlaceWorldXZ(scene,cam,q.x,q.z);
     const p=cam.position,desktop=!!G.desktop;
     const axes=desktop?['x','z','y']:['x','z'];
     const next=desktop?[q.x,q.z,q.y]:[q.x,q.z];
@@ -14937,7 +14940,7 @@ function makeProp(scene,type,pos,opt={}){
   else if(type==='confettipink'||type==='confettiblue'||type==='confettiyellow'){
     part('confettiCard',new B.Vector3(0,0,0),new B.Vector3(.13,.014,.18),type==='confettipink'?'#f66ea5':type==='confettiblue'?'#6dcaf3':'#f8d55e');
   }
-  else if(type==='chair'){part('seat',new B.Vector3(0,.08,0),new B.Vector3(.48,.12,.48),'#31506d');part('back',new B.Vector3(0,.48,.21),new B.Vector3(.48,.72,.12),'#365a79');part('stem',new B.Vector3(0,-.2,0),new B.Vector3(.08,.45,.08),'#252b31');for(const a of [[.25,-.42,0],[-.25,-.42,0],[0,-.42,.25],[0,-.42,-.25]])part('foot',new B.Vector3(...a),new B.Vector3(.25,.05,.06),'#1b1f24');}
+  else if(type==='chair'){part('seat',new B.Vector3(0,.08,0),new B.Vector3(.48,.12,.48),'#31506d');part('back',new B.Vector3(0,.48,.21),new B.Vector3(.48,.72,.12),'#365a79');part('stem',new B.Vector3(0,-.2,0),new B.Vector3(.08,.45,.08),'#252b31');for(const a of [[.25,-.42,0],[-.25,-.42,0],[0,-.42,.25],[0,-.42,-.25]])part('foot',new B.Vector3(...a),new B.Vector3(.25,.05,.06),'#1b1f24');for(const x of [-.19,.19]){part('chairArmPost',new B.Vector3(x,.23,.02),new B.Vector3(.045,.20,.045),'#222b35').isPickable=false;part('chairArmPad',new B.Vector3(x,.34,.02),new B.Vector3(.075,.045,.30),'#293744').isPickable=false;}part('chairLumbar',new B.Vector3(0,.35,.142),new B.Vector3(.36,.16,.025),'#4d7897').isPickable=false;for(const [x,z] of [[.25,0],[-.25,0],[0,.25],[0,-.25]]){const w=B.MeshBuilder.CreateCylinder('chairCaster',{height:.045,diameter:.09,tessellation:10},scene);w.parent=root;w.position.set(x,-.45,z);w.rotation.z=Math.PI/2;w.material=mat(scene,'chairCasterMat','#222b35',.7);w.isPickable=false;}}
   else if(type==='monitor'){part('monitorBody',new B.Vector3(0,.1,0),new B.Vector3(.62,.42,.09),'#17212b');const scr=part('screen',new B.Vector3(0,.1,-.052),new B.Vector3(.52,.32,.012),'#2d96c8');scr.material.emissiveColor=B.Color3.FromHexString('#2d96c8').scale(.45);part('stand',new B.Vector3(0,-.2,0),new B.Vector3(.08,.22,.08),'#22282f');part('monitorFoot',new B.Vector3(0,-.29,0),new B.Vector3(.29,.035,.18),'#344452').isPickable=false;part('monitorToolbar',new B.Vector3(0,.23,-.06),new B.Vector3(.50,.028,.006),'#d0e6f4').isPickable=false;part('monitorWindow',new B.Vector3(-.09,.08,-.06),new B.Vector3(.24,.20,.006),'#95c9de').isPickable=false;part('monitorStatusLed',new B.Vector3(.25,-.08,-.052),new B.Vector3(.035,.015,.008),'#79dfa8').isPickable=false;}
   else if(type==='printer'){part('printerBody',new B.Vector3(0,0,0),new B.Vector3(.75,.48,.62),'#718392');part('printerTop',new B.Vector3(0,.28,-.03),new B.Vector3(.6,.12,.5),'#b6c4ce');part('paper',new B.Vector3(0,.38,-.05),new B.Vector3(.42,.02,.3),'#f3f0df');part('printerOutput',new B.Vector3(0,.035,-.314),new B.Vector3(.52,.095,.014),'#182733').isPickable=false;part('printerDrawer',new B.Vector3(0,-.14,-.314),new B.Vector3(.59,.12,.014),'#a7b8c5').isPickable=false;part('printerGrip',new B.Vector3(0,-.14,-.325),new B.Vector3(.19,.035,.02),'#334452').isPickable=false;const light=part('printerStatus',new B.Vector3(.25,.33,-.20),new B.Vector3(.06,.018,.045),'#76e4aa');light.isPickable=false;light.material.emissiveColor=B.Color3.FromHexString('#76e4aa').scale(.4);}
   else if(type==='watercooler'){part('coolerBase',new B.Vector3(0,-.15,0),new B.Vector3(.48,.9,.48),'#dce3e7');const bot=B.MeshBuilder.CreateCylinder('waterBottle',{height:.7,diameter:.38,tessellation:14},scene);bot.parent=root;bot.position.y=.62;bot.material=mat(scene,'waterMat','#72bde0',.3);}
@@ -17011,6 +17014,32 @@ function questCameraWorldPosition(cam){
   }catch{}
   return null;
 }
+function ensureQuestLocomotionRig(scene,cam){
+  let rig=G.questLocomotionRig;
+  if(rig&&!rig.isDisposed?.()&&cam.parent===rig)return rig;
+  const previousParent=cam.parent;
+  rig=new B.TransformNode('questLocomotionRig',scene);
+  rig.parent=previousParent||null;cam.parent=rig;G.questLocomotionRig=rig;
+  return rig;
+}
+function questTranslateRig(rig,wx,wz){
+  try{
+    let local=new B.Vector3(wx,0,wz);
+    if(rig.parent)local=B.Vector3.TransformNormal(local,rig.parent.getWorldMatrix().clone().invert());
+    const p=rig.position,px=p.x,py=p.y,pz=p.z;
+    const tx=px+local.x,ty=py+local.y,tz=pz+local.z;
+    if(![tx,ty,tz,px,py,pz].every(Number.isFinite))return false;
+    try{p.x=tx;p.y=ty;p.z=tz;if(rig.position===p&&p.x===tx&&p.y===ty&&p.z===tz)return true;}catch{}
+    try{if(rig.position===p){p.x=px;p.y=py;p.z=pz;}}catch{}
+    return false;
+  }catch{return false;}
+}
+function questPlaceWorldXZ(scene,cam,x,z){
+  try{
+    const rig=ensureQuestLocomotionRig(scene,cam),world=questCameraWorldPosition(cam);
+    return !!world&&Number.isFinite(x)&&Number.isFinite(z)&&questTranslateRig(rig,x-world.x,z-world.z);
+  }catch{return false;}
+}
 function updateJoystickMovement(scene,dt){
   if(!G.xr||G.desktop||!G.xr.baseExperience?.sessionManager?.inXRSession){G.vrMoveMagnitude=0;return;}
   const cam=G.xr.baseExperience?.camera;
@@ -17126,38 +17155,13 @@ function updateJoystickMovement(scene,dt){
       // Apply joystick displacement to a persistent parent transform.
       let moved=0;
       try{
-        let rig=G.questLocomotionRig;
-        if(!rig||rig.isDisposed?.()||cam.parent!==rig){
-          // Insert our rig under the existing XR camera parent, if any.
-          // Do not silently fall back to moving the tracked camera itself.
-          const previousParent=cam.parent;
-          rig=new B.TransformNode('questLocomotionRig',scene);
-          rig.parent=previousParent||null;
-          cam.parent=rig;
-          G.questLocomotionRig=rig;
-        }
+        const rig=ensureQuestLocomotionRig(scene,cam);
         if(rig&&cam.parent===rig){
           const world=questCameraWorldPosition(cam);
           if(!world)return;
           const nx=world.x+d.x,nz=world.z+d.z;
           const within=G.state!=='shift'||(Math.abs(nx)<6.6&&Math.abs(nz)<6.6);
-          // Convert world-space movement to the XR rig parent's coordinates.
-          const moveRig=(wx,wz)=>{
-            let local=new B.Vector3(wx,0,wz);
-            if(rig.parent){const inv=rig.parent.getWorldMatrix().clone().invert();local=B.Vector3.TransformNormal(local,inv);}
-            if(!Number.isFinite(local.x)||!Number.isFinite(local.z))return false;
-            // Commit both coordinates only after validating the entire displacement.
-            // A rejected transform must not leave a half-applied XR movement.
-            const px=rig.position.x,pz=rig.position.z;
-            const tx=px+local.x,tz=pz+local.z;
-            if(!Number.isFinite(tx)||!Number.isFinite(tz))return false;
-            try{
-              rig.position.x=tx;rig.position.z=tz;
-              if(rig.position.x===tx&&rig.position.z===tz)return true;
-            }catch{}
-            try{rig.position.x=px;rig.position.z=pz;}catch{}
-            return false;
-          };
+          const moveRig=(wx,wz)=>questTranslateRig(rig,wx,wz);
           if(within&&!isBlockedXZ(nx,nz,.30)){
             if(moveRig(d.x,d.z))moved=Math.hypot(d.x,d.z);
           }else{
@@ -17189,7 +17193,7 @@ function updateJoystickMovement(scene,dt){
       const a=safePlayerTurnSpeed()*turn*step*Math.PI/180;
       // WebXR owns the tracked camera quaternion. Snap/smooth turning must
       // rotate the locomotion rig instead or tracking will erase it.
-      const rig=G.questLocomotionRig;
+      const rig=ensureQuestLocomotionRig(scene,cam);
       const target=rig&&cam.parent===rig&&!rig.isDisposed?.()?rig:null;
       if(target){
         const prior=target.rotationQuaternion||B.Quaternion.Identity();
@@ -19527,6 +19531,10 @@ async function setupXR(scene){
   });
   xr.baseExperience.sessionManager.onXRSessionEnded.add(()=>{
     xrSessionActive=false;
+    try{const cam=xr.baseExperience.camera,rig=G.questLocomotionRig;
+      if(rig&&cam.parent===rig){cam.parent=rig.parent||null;rig.dispose(true);}
+      G.questLocomotionRig=null;
+    }catch{}
     for(const ctrl of [...pendingXRRemoval.keys()])cancelXRRemoval(ctrl);
     xrInputEpoch++; // Expire all pending init and input callbacks from the ended session.
     pendingXRInit.clear();
@@ -19551,6 +19559,22 @@ function controllerPos(ctrl){
   }catch{return null;}
 }
 
+function questHubPointerRay(ctrl){
+  try{
+    if(!ctrl)return null;
+    const ray=new B.Ray(B.Vector3.Zero(),new B.Vector3(0,0,1),8);
+    if(typeof ctrl.getWorldPointerRayToRef==='function')ctrl.getWorldPointerRayToRef(ray);
+    else{
+      const node=ctrl.pointer||ctrl.grip;if(!node)return null;
+      node.computeWorldMatrix?.(true);ray.origin=node.getAbsolutePosition();
+      const sign=node.getScene?.()?.useRightHandedSystem?-1:1;
+      ray.direction=B.Vector3.TransformNormal(new B.Vector3(0,0,sign),node.getWorldMatrix()).normalize();
+    }
+    const o=ray.origin,d=ray.direction;
+    if(!o||!d||![o.x,o.y,o.z,d.x,d.y,d.z].every(Number.isFinite)||d.lengthSquared()<.0001)return null;
+    ray.length=8;return ray;
+  }catch{return null;}
+}
 function pickHubInteractive(scene,origin,fwd,maxDist=8){
   if(!scene||!origin||!fwd)return null;
   const ray=new B.Ray(origin,fwd,maxDist);
@@ -19632,15 +19656,11 @@ function pressHubButton(mesh,ctrl,callback){
 function updateHubButtonHover(scene){
   if(G.state!=='hub' || !G.hubButtons?.length)return;
   const hits=new Set();
-  const nodes=[];
-  if(G.left && (G.left.pointer||G.left.grip))nodes.push(G.left.pointer||G.left.grip);
-  if(G.right && (G.right.pointer||G.right.grip))nodes.push(G.right.pointer||G.right.grip);
-
-  for(const node of nodes){
+  const nodes=G.right&&xrGrabControllerLive('right',G.right)?[G.right]:[];
+  for(const ctrl of nodes){
     try{
-      const origin=node.getAbsolutePosition();
-      const fwd=B.Vector3.TransformNormal(new B.Vector3(0,0,1),node.getWorldMatrix()).normalize();
-      const picked=pickHubInteractive(scene,origin,fwd,8);
+      const ray=questHubPointerRay(ctrl);
+      const picked=ray?pickHubInteractive(scene,ray.origin,ray.direction,8):null;
       if(picked)hits.add(picked);
     }catch{}
   }
@@ -21430,7 +21450,7 @@ function triggerInteract(scene,ctrl){
   try{triggerHanded=ctrl?.inputSource?.handedness;}catch{return;}
   if(!xrGrabControllerLive(triggerHanded,ctrl))return;
   xrTriggerInteractionBusy=true;
-  try{ if(G.state==='shift'){const handed=ctrl.inputSource?.handedness||'none';const st=G.handState.get(handed);if(st?.grabbing&&(st.grabbing.type==='printer'||st.grabbing.type==='photocopier'||st.grabbing.type==='aircannon'||st.grabbing.type==='fan'||st.grabbing.type==='deskbell'||st.grabbing.type==='papercannon'||st.grabbing.type==='microwave'||st.grabbing.type==='suctioncannon'||st.grabbing.type==='magnetgun'||st.grabbing.type==='vendingmachine'||st.grabbing.type==='confetticannon'||st.grabbing.type==='watercooler'||st.grabbing.type==='rubberduck'||st.grabbing.type==='deskphone'||st.grabbing.type==='projector'||st.grabbing.type==='coffeepot'||st.grabbing.type==='keyboard'||st.grabbing.type==='calculator'||st.grabbing.type==='stapler'||st.grabbing.type==='tapedispenser'||st.grabbing.type==='firstaid'||st.grabbing.type==='rubberhammer'||st.grabbing.type==='boxingglove'||st.grabbing.type==='chaircatapult'||st.grabbing.type==='gluegun')){activateHeldOfficeDevice(scene,ctrl,st.grabbing);return;}if(st?.grabbing?.type==='camera'){addScore(65,'SNAPSHOT');tone(720,.04,'square',.03,-180);haptic(ctrl,.25,25);toast('OFFICE CAM • SNAPSHOT',700);return;}if(st?.grabbing)return;activateNearbyOfficeDevice(scene,ctrl);return;} if(G.state!=='hub')return; const node=ctrl.pointer||ctrl.grip; if(!node)return; const origin=node.getAbsolutePosition(); const fwd=B.Vector3.TransformNormal(new B.Vector3(0,0,1),node.getWorldMatrix()).normalize(); const picked=pickHubInteractive(scene,origin,fwd,8); if(picked){const md=picked.metadata;pressHubButton(picked,ctrl,()=>{if(md.interact==='mode')startShift(scene,md.mode||'LEVELS');else if(md.interact==='station')stationAction(md.station);});return;} const p=origin; let best=null,bd=1.6; for(const mm of scene.meshes){if(mm.metadata?.interact){const d=B.Vector3.Distance(p,mm.getAbsolutePosition());if(d<bd){best=mm;bd=d;}}} if(best){const md=best.metadata;pressHubButton(best,ctrl,()=>{if(md.interact==='mode')startShift(scene,md.mode||'LEVELS');else stationAction(md.station);});} }finally{xrTriggerInteractionBusy=false;}
+  try{ if(G.state==='shift'){const handed=ctrl.inputSource?.handedness||'none';const st=G.handState.get(handed);if(st?.grabbing&&(st.grabbing.type==='printer'||st.grabbing.type==='photocopier'||st.grabbing.type==='aircannon'||st.grabbing.type==='fan'||st.grabbing.type==='deskbell'||st.grabbing.type==='papercannon'||st.grabbing.type==='microwave'||st.grabbing.type==='suctioncannon'||st.grabbing.type==='magnetgun'||st.grabbing.type==='vendingmachine'||st.grabbing.type==='confetticannon'||st.grabbing.type==='watercooler'||st.grabbing.type==='rubberduck'||st.grabbing.type==='deskphone'||st.grabbing.type==='projector'||st.grabbing.type==='coffeepot'||st.grabbing.type==='keyboard'||st.grabbing.type==='calculator'||st.grabbing.type==='stapler'||st.grabbing.type==='tapedispenser'||st.grabbing.type==='firstaid'||st.grabbing.type==='rubberhammer'||st.grabbing.type==='boxingglove'||st.grabbing.type==='chaircatapult'||st.grabbing.type==='gluegun')){activateHeldOfficeDevice(scene,ctrl,st.grabbing);return;}if(st?.grabbing?.type==='camera'){addScore(65,'SNAPSHOT');tone(720,.04,'square',.03,-180);haptic(ctrl,.25,25);toast('OFFICE CAM • SNAPSHOT',700);return;}if(st?.grabbing)return;activateNearbyOfficeDevice(scene,ctrl);return;} if(G.state!=='hub')return; if(triggerHanded!=='right')return; const ray=questHubPointerRay(ctrl); if(!ray)return; const origin=ray.origin; const picked=pickHubInteractive(scene,origin,ray.direction,8); if(picked){const md=picked.metadata;pressHubButton(picked,ctrl,()=>{if(md.interact==='mode')startShift(scene,md.mode||'LEVELS');else if(md.interact==='station')stationAction(md.station);});return;} /* No proximity fallback: pointing away must not start a mode. */ }finally{xrTriggerInteractionBusy=false;}
 }
 // CR4.9.449: XR/controller/mesh getters may synchronously dispatch a second
 // grab callback before the first has published hand/prop ownership.
