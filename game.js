@@ -17135,6 +17135,13 @@ function updateJoystickMovement(scene,dt){
     const x=ax/stick*strength,y=ay/stick*strength;
     const f=cam.getDirection(B.Axis.Z),r=cam.getDirection(B.Axis.X);
     f.y=0;r.y=0;
+    // Looking straight up/down must not disable horizontal walking.
+    if(f.lengthSquared()<=.001&&r.lengthSquared()>.001){
+      f.x=-r.z;f.z=r.x;
+    }
+    if(r.lengthSquared()<=.001&&f.lengthSquared()>.001){
+      r.x=f.z;r.z=-f.x;
+    }
     if(f.lengthSquared()>.001&&r.lengthSquared()>.001){
       if(!Number.isFinite(f.x)||!Number.isFinite(f.z)||!Number.isFinite(r.x)||!Number.isFinite(r.z))return;
       f.normalize();r.normalize();
