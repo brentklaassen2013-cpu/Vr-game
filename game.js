@@ -17090,7 +17090,7 @@ function updateJoystickMovement(scene,dt){
       if(!manager?.inXRSession||!session?.inputSources)return null;
       let fallback=null;
       for(const source of session.inputSources){
-        if(source?.handedness!==hand)continue;
+        if(source?.handedness!==hand||source.targetRayMode==='gaze'||source.targetRayMode==='screen')continue;
         const axes=source.gamepad?.axes;
         if(!axes||axes.length<2)continue;
         const offset=axes.length>=4?2:0,x=axes[offset],y=axes[offset+1];
@@ -17134,6 +17134,8 @@ function updateJoystickMovement(scene,dt){
     const strength=Math.min(1,(stick-dead)/(1-dead));
     const x=ax/stick*strength,y=ay/stick*strength;
     const f=cam.getDirection(B.Axis.Z),r=cam.getDirection(B.Axis.X);
+    // Reject malformed tracking poses before vector operations.
+    if(!f||!r||![f.x,f.z,r.x,r.z].every(Number.isFinite))return;
     f.y=0;r.y=0;
     // Looking straight up/down must not disable horizontal walking.
     if(f.lengthSquared()<=.001&&r.lengthSquared()>.001){
