@@ -15010,6 +15010,32 @@ else if(type==='papercannon'){
 else if(type==='printsheet'){part('printSheet',new B.Vector3(0,0,0),new B.Vector3(.25,.012,.33),'#f3f0df');}
 else {part('propBody',new B.Vector3(0,0,0),new B.Vector3(...s),'#426f8b');}
 
+  // Low-poly visual trim; no new physics bodies or pick targets.
+  if(type==='chair'||type==='cart'||type==='laptop'||type==='microwave'){
+    const trim=(n,x,y,z,w,h,d,c)=>{const m=part(n,new B.Vector3(x,y,z),new B.Vector3(w,h,d),c);m.isPickable=false;return m;};
+    if(type==='chair'){
+      for(const x of [-.18,.18])trim('chairUpholsteryEdge',x,.53,.142,.025,.42,.025,'#79a0b7');
+      trim('chairSeatCushion',0,.151,0,.43,.035,.43,'#547c9a');
+      trim('chairHeadCushion',0,.75,.14,.36,.13,.06,'#547c9a');
+      const hub=B.MeshBuilder.CreateCylinder('chairGasLift',{height:.18,diameter:.12,tessellation:10},scene);hub.parent=root;hub.position.y=-.22;hub.material=mat(scene,'chairGasLiftMat','#a9b5bf',.32);hub.isPickable=false;
+    }else if(type==='cart'){
+      for(const x of [-.36,.36]){
+        trim('cartSideRail',x,.47,0,.045,.045,.50,'#c0cbd3');
+        trim('cartHandlePost',x,.48,.20,.045,.18,.045,'#c0cbd3');
+        for(const z of [-.15,0,.15])trim('cartSideRib',x,.23,z,.025,.37,.025,'#899aa7');
+      }
+      trim('cartFrontRail',0,.47,.25,.73,.045,.045,'#c0cbd3');
+    }else if(type==='laptop'){
+      const display=trim('laptopDisplay',0,.23,.134,.42,.32,.008,'#3b83ad');display.rotation.x=-.18;display.material.emissiveColor=B.Color3.FromHexString('#3b83ad').scale(.35);
+      for(let i=0;i<4;i++)trim('laptopKeyRow',0,.035,-.09+i*.043,.37,.012,.025,'#263440');
+      trim('laptopTrackpad',0,.035,-.135,.13,.012,.045,'#a4b1bd');
+    }else{
+      trim('microwaveHandle',.12,.01,-.29,.035,.23,.045,'#b8c5ce');
+      for(let i=0;i<4;i++)trim('microwaveVent',-.22+i*.09,.214,.10,.045,.008,.15,'#343f48');
+      trim('microwaveGlassInset',-.10,.01,-.281,.33,.22,.006,'#354854');
+    }
+  }
+
   // Shared sets avoid two temporary allocations for every spawned paperball or sheet.
   const integrity=FRAGILE_PROP_TYPES.has(type)?(type==='monitor'||type==='laptop'?7:5):STURDY_PROP_TYPES.has(type)?20:10;
   const p={mesh:root,type,material:opt.material||'plastic',mass:opt.mass||2,damage:opt.damage||12,integrity:opt.integrity||integrity,vel:B.Vector3.Zero(),ang:B.Vector3.Zero(),heldBy:null,npcOwner:null,grounded:true,life:0,hitCooldownT:0,groundSoundCooldownT:0,contactSoundCooldownT:0,wallSoundCooldownT:0,broken:false,homeX:root.position.x,homeY:root.position.y,homeZ:root.position.z,collisionRadius:Math.max(.12,Math.min(.65,Math.max(s[0],s[2])*.46)),collisionHalfHeight:Math.max(.08,Math.min(.85,s[1]*.46))};G.props.push(p);return p;
